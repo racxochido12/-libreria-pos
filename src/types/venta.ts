@@ -1,0 +1,32 @@
+export interface VentaItem {
+  productoId: number;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export type MetodoPago =
+  | "efectivo"
+  | "tarjeta"
+  | "transferencia"
+  | "vales"
+  | "otro";
+
+export const METODO_PAGO_LABELS: Record<MetodoPago, string> = {
+  efectivo: "Efectivo",
+  tarjeta: "Tarjeta",
+  transferencia: "Transferencia",
+  vales: "Vales",
+  otro: "Otro",
+};
+
+export interface Venta {
+  id: number;
+  folio: string;
+  clienteId?: number;
+  total: number;
+  fecha: string;
+  metodoPago: MetodoPago;
+  items: VentaItem[];
+}
+
