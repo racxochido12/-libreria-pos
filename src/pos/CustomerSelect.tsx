@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { fetchClientes } from "../services/clientesService";
 import type { Cliente } from "../types/cliente";
+import { guardar, leer } from "../offline/almacen";
+
+const CACHE = "pos.cache-clientes.v1";
 
 interface Props {
   onSelect(cliente: Cliente | null): void;
@@ -19,10 +22,12 @@ export const CustomerSelect = ({ onSelect }: Props) => {
     let cancelled = false;
     fetchClientes()
       .then((data) => {
+        guardar(CACHE, data);
         if (!cancelled) setClientes(data);
       })
       .catch(() => {
-        if (!cancelled) setClientes([]);
+        // Sin conexión: última lista conocida.
+        if (!cancelled) setClientes(leer<Cliente[]>(CACHE, []));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

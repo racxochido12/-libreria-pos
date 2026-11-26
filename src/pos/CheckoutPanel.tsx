@@ -13,6 +13,9 @@ interface CheckoutPanelProps {
   metodoPago: MetodoPago;
   onMetodoPagoChange: (m: MetodoPago) => void;
   customerSlot?: ReactNode;
+  /** Casilla "Requiere factura": solo se muestra si se pasa. */
+  factura?: { marcada: boolean; habilitada: boolean; onChange(v: boolean): void };
+  sinConexion?: boolean;
 }
 
 export const CheckoutPanel: FC<CheckoutPanelProps> = ({
@@ -22,6 +25,8 @@ export const CheckoutPanel: FC<CheckoutPanelProps> = ({
   metodoPago,
   onMetodoPagoChange,
   customerSlot,
+  factura,
+  sinConexion = false,
 }) => {
   const safe = Number.isFinite(total) ? total : 0;
   const [pagoConTexto, setPagoConTexto] = useState("");
@@ -56,6 +61,25 @@ export const CheckoutPanel: FC<CheckoutPanelProps> = ({
           ))}
         </select>
       </div>
+
+      {factura ? (
+        <label className={`flex items-start gap-2 text-sm ${factura.habilitada ? "text-slate-800" : "text-slate-400"}`}>
+          <input
+            id="pos-factura"
+            type="checkbox"
+            className="mt-0.5 h-4 w-4"
+            checked={factura.marcada}
+            disabled={!factura.habilitada}
+            onChange={(e) => factura.onChange(e.target.checked)}
+          />
+          <span>
+            Requiere factura
+            {!factura.habilitada ? (
+              <span className="block text-xs">Seleccione un cliente con datos fiscales completos.</span>
+            ) : null}
+          </span>
+        </label>
+      ) : null}
 
       <div className="rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 px-4 py-4 text-white shadow-inner">
         <div className="text-xs font-medium uppercase tracking-wider text-slate-300">Total a cobrar</div>
@@ -124,7 +148,7 @@ export const CheckoutPanel: FC<CheckoutPanelProps> = ({
         disabled={safe <= 0 || loading || pagoInsuficiente}
         className="w-full min-h-[52px] rounded-xl bg-emerald-600 py-4 text-base font-bold uppercase tracking-widest text-white shadow-md transition hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:pointer-events-none disabled:opacity-50"
       >
-        {loading ? "Procesando…" : "COBRAR"}
+        {loading ? "Procesando…" : sinConexion ? "COBRAR SIN CONEXIÓN" : "COBRAR"}
       </button>
     </section>
   );

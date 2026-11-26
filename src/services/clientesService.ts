@@ -17,6 +17,11 @@ function mapClienteRow(row: Record<string, unknown>): Cliente {
         : row.creadoEn != null
           ? String(row.creadoEn)
           : undefined,
+    rfc: row.rfc != null ? String(row.rfc) : null,
+    razon_social: row.razon_social != null ? String(row.razon_social) : null,
+    regimen_fiscal: row.regimen_fiscal != null ? String(row.regimen_fiscal) : null,
+    codigo_postal_fiscal: row.codigo_postal_fiscal != null ? String(row.codigo_postal_fiscal) : null,
+    uso_cfdi: row.uso_cfdi != null ? String(row.uso_cfdi) : null,
   };
 }
 
@@ -38,6 +43,11 @@ function payloadCliente(cliente: ClienteInput) {
     email: cliente.email?.trim() || null,
     telefono: cliente.telefono?.trim() || null,
     direccion: cliente.direccion?.trim() || null,
+    rfc: cliente.rfc?.trim().toUpperCase() || null,
+    razon_social: cliente.razon_social?.trim().toUpperCase() || null,
+    regimen_fiscal: cliente.regimen_fiscal || null,
+    codigo_postal_fiscal: cliente.codigo_postal_fiscal?.trim() || null,
+    uso_cfdi: cliente.uso_cfdi || null,
   };
 }
 

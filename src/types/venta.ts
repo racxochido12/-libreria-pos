@@ -31,6 +31,10 @@ export interface Venta {
   metodoPago: MetodoPago;
   estado: EstadoVenta;
   motivoCancelacion?: string | null;
+  requiereFactura?: boolean;
+  facturaEstado?: "pendiente" | "timbrada" | "error" | null;
+  facturaUuid?: string | null;
+  registradaOffline?: boolean;
   items: VentaItem[];
 }
 

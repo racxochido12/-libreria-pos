@@ -9,6 +9,7 @@ import { aCSV, descargarCSV } from "../utils/csv";
 import { mensajeError } from "../services/errores";
 import { useToast } from "../components/ui/useToast";
 import { VentaDetalle } from "../sales/VentaDetalle";
+import { VentasPendientes } from "../sales/VentasPendientes";
 
 const POR_PAGINA = 25;
 
@@ -70,6 +71,8 @@ export const Ventas: FC = () => {
         </div>
       </div>
 
+      <VentasPendientes />
+
       <RangoSelector
         rango={rango}
         onChange={(r) => {
@@ -106,7 +109,7 @@ export const Ventas: FC = () => {
                   <tr
                     key={venta.id}
                     className={`cursor-pointer hover:bg-slate-50/90 ${idx % 2 === 1 ? "bg-slate-50/40" : ""} ${
-                      venta.estado === "cancelada" ? "text-slate-400 line-through decoration-slate-300" : ""
+                      venta.estado === "cancelada" ? "opacity-60" : ""
                     }`}
                     onClick={() => setAbierta(venta.id)}
                   >
@@ -123,7 +126,11 @@ export const Ventas: FC = () => {
                       </button>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">{formatFecha(venta.fecha)}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900">
+                    <td
+                      className={`whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900 ${
+                        venta.estado === "cancelada" ? "line-through" : ""
+                      }`}
+                    >
                       {formatCurrency(venta.total)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">
@@ -131,10 +138,13 @@ export const Ventas: FC = () => {
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-xs">
                       {venta.estado === "cancelada" ? (
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700 no-underline">Cancelada</span>
+                        <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700">Cancelada</span>
                       ) : (
                         <span className="text-emerald-700">Completada</span>
                       )}
+                      {venta.requiereFactura && venta.facturaEstado !== "timbrada" && venta.estado !== "cancelada" ? (
+                        <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">Facturar</span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

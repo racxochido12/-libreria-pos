@@ -7,6 +7,8 @@ import { ToastProvider } from "../components/ui/Toast";
 import { CATALOGO } from "../test/fixtures";
 
 const registrarVenta = vi.fn();
+const agregarACola = vi.fn();
+let enLinea = true;
 const generarTicket = vi.fn();
 const refetch = vi.fn();
 
@@ -18,6 +20,9 @@ vi.mock("../services/ventasService", () => ({
 }));
 vi.mock("../utils/generarTicket", () => ({
   generarTicket: (...a: unknown[]) => generarTicket(...a),
+}));
+vi.mock("../offline/useCola", () => ({
+  useCola: () => ({ enLinea, pendientes: [], agregar: agregarACola }),
 }));
 vi.mock("../services/clientesService", () => ({
   fetchClientes: () => Promise.resolve([{ id: 7, nombre: "Ana", apellido: "López" }]),
@@ -41,6 +46,8 @@ describe("POS", () => {
     registrarVenta.mockReset();
     generarTicket.mockReset();
     refetch.mockReset();
+    agregarACola.mockReset();
+    enLinea = true;
   });
 
   it("escanear un código agrega el libro y limpia el buscador", async () => {
@@ -82,7 +89,8 @@ describe("POS", () => {
     await waitFor(() => expect(generarTicket).toHaveBeenCalled());
     const [items, opciones] = registrarVenta.mock.calls[0];
     expect(items.map((i: { id: number; cantidad: number }) => [i.id, i.cantidad])).toEqual([[1, 2]]);
-    expect(opciones).toEqual({ clienteId: undefined, metodoPago: "efectivo" });
+    expect(opciones).toMatchObject({ clienteId: undefined, metodoPago: "efectivo", requiereFactura: false });
+    expect(opciones.idLocal).toMatch(/^[0-9a-f-]{36}$/);
     expect(generarTicket.mock.calls[0][0]).toMatchObject({ folio: "V-000009", total: 300 });
     expect(await screen.findByText("Venta V-000009 registrada.")).toBeInTheDocument();
     expect(within(carrito()).getByText(/No hay productos/)).toBeInTheDocument();
@@ -111,5 +119,37 @@ describe("POS", () => {
     expect(within(carrito()).getByText("Pedro Páramo")).toBeInTheDocument();
     expect(generarTicket).not.toHaveBeenCalled();
     expect(refetch).toHaveBeenCalled();
+  });
+
+  it("sin conexión guarda la venta en la cola y entrega ticket pendiente", async () => {
+    enLinea = false;
+    renderPOS();
+    expect(screen.getByText(/Sin conexión: se muestra el último catálogo/)).toBeInTheDocument();
+    await userEvent.type(buscador(), "9786071606911{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "COBRAR SIN CONEXIÓN" }));
+
+    await waitFor(() => expect(generarTicket).toHaveBeenCalled());
+    expect(registrarVenta).not.toHaveBeenCalled();
+    expect(agregarACola).toHaveBeenCalledWith(
+      expect.objectContaining({
+        total: 150,
+        metodoPago: "efectivo",
+        items: [expect.objectContaining({ producto_id: 1, cantidad: 1 })],
+      })
+    );
+    expect(generarTicket.mock.calls[0][0]).toMatchObject({
+      leyenda: "SIN CONEXIÓN · PENDIENTE",
+      folio: expect.stringMatching(/^PEND-/),
+    });
+    expect(within(carrito()).getByText(/No hay productos/)).toBeInTheDocument();
+  });
+
+  it("si se cae la red al cobrar, encola con el mismo idLocal del intento", async () => {
+    registrarVenta.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderPOS();
+    await userEvent.type(buscador(), "9786071606911{Enter}");
+    await userEvent.click(cobrar());
+    await waitFor(() => expect(agregarACola).toHaveBeenCalled());
+    expect(agregarACola.mock.calls[0][0].idLocal).toBe(registrarVenta.mock.calls[0][1].idLocal);
   });
 });

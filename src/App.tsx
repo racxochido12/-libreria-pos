@@ -4,6 +4,7 @@ import { Navbar } from "./components/layout/Navbar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Login } from "./pages/Login";
 import { useAuth } from "./auth/useAuth";
+import { ColaProvider } from "./offline/ColaProvider";
 
 // Cada pantalla se descarga solo cuando se visita por primera vez.
 const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
@@ -33,29 +34,31 @@ function App() {
   if (!session) return <Login />;
 
   return (
-    <BrowserRouter>
-      <div className="flex h-screen min-h-0 flex-col bg-slate-100">
-        <Navbar />
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-          <Sidebar />
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
-            <div className="mx-auto max-w-7xl">
-              <Suspense fallback={<Cargando />}>
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/pos" element={<POS />} />
-                  <Route path="/inventario" element={<Inventario />} />
-                  <Route path="/clientes" element={<Clientes />} />
-                  <Route path="/ventas" element={<Ventas />} />
-                  <Route path="/reportes" element={<Reportes />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </Suspense>
-            </div>
-          </main>
+    <ColaProvider>
+      <BrowserRouter>
+        <div className="flex h-screen min-h-0 flex-col bg-slate-100">
+          <Navbar />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+            <Sidebar />
+            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+              <div className="mx-auto max-w-7xl">
+                <Suspense fallback={<Cargando />}>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/pos" element={<POS />} />
+                    <Route path="/inventario" element={<Inventario />} />
+                    <Route path="/clientes" element={<Clientes />} />
+                    <Route path="/ventas" element={<Ventas />} />
+                    <Route path="/reportes" element={<Reportes />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
+              </div>
+            </main>
+          </div>
         </div>
-      </div>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ColaProvider>
   );
 }
 

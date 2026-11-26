@@ -8,6 +8,7 @@ import {
   cancelarVenta,
   devolverArticulos,
   fetchDetalleVenta,
+  marcarFactura,
   type DetalleVenta,
 } from "../services/ventasService";
 import { mensajeError } from "../services/errores";
@@ -30,6 +31,7 @@ export function VentaDetalle({ ventaId, onCerrar, onCambio }: Props) {
   const [motivo, setMotivo] = useState("");
   const [aDevolver, setADevolver] = useState<Record<number, number>>({});
   const [procesando, setProcesando] = useState(false);
+  const [uuidFactura, setUuidFactura] = useState("");
 
   const { data, loading, error, refetch } = useConsulta<DetalleVenta | null>(
     () => (ventaId == null ? Promise.resolve(null) : fetchDetalleVenta(ventaId)),
@@ -95,6 +97,22 @@ export function VentaDetalle({ ventaId, onCerrar, onCambio }: Props) {
     }
   };
 
+  const guardarFactura = async () => {
+    if (!venta) return;
+    setProcesando(true);
+    try {
+      await marcarFactura(venta.id, "timbrada", uuidFactura);
+      show(`Factura registrada para ${venta.folio}.`, "success");
+      setUuidFactura("");
+      await refetch();
+      onCambio();
+    } catch (e) {
+      show(mensajeError(e, "No se pudo guardar la factura."), "error");
+    } finally {
+      setProcesando(false);
+    }
+  };
+
   const pie =
     modo === "ver" ? (
       <>
@@ -151,6 +169,36 @@ export function VentaDetalle({ ventaId, onCerrar, onCambio }: Props) {
               <dd className={cancelada ? "font-semibold text-red-600" : "text-emerald-700"}>{cancelada ? "Cancelada" : "Completada"}</dd>
             </div>
           </dl>
+          {venta.requiereFactura ? (
+            <div className="rounded-lg border border-slate-200 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-600">Factura (CFDI 4.0)</span>
+                <span
+                  className={`text-xs font-semibold ${
+                    venta.facturaEstado === "timbrada" ? "text-emerald-700" : venta.facturaEstado === "error" ? "text-red-600" : "text-amber-700"
+                  }`}
+                >
+                  {venta.facturaEstado === "timbrada" ? "Timbrada" : venta.facturaEstado === "error" ? "Con error" : "Pendiente"}
+                </span>
+              </div>
+              {venta.facturaUuid ? (
+                <p className="mt-1 break-all font-mono text-xs text-slate-600">Folio fiscal: {venta.facturaUuid}</p>
+              ) : esAdmin && !cancelada ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    id="factura-uuid"
+                    value={uuidFactura}
+                    onChange={(e) => setUuidFactura(e.target.value)}
+                    placeholder="Folio fiscal (UUID) del CFDI timbrado"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm"
+                  />
+                  <Button variant="secondary" onClick={() => void guardarFactura()} disabled={procesando || uuidFactura.trim().length < 36}>
+                    Marcar timbrada
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           {cancelada && venta.motivoCancelacion ? (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-red-900">Motivo: {venta.motivoCancelacion}</p>
           ) : null}

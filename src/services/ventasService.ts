@@ -46,6 +46,13 @@ export function mapVentaFromDb(row: Record<string, unknown>): Venta {
     metodoPago: mapMetodoPago(row.metodo_pago),
     estado: row.estado === "cancelada" ? "cancelada" : "completada",
     motivoCancelacion: row.motivo_cancelacion != null ? String(row.motivo_cancelacion) : null,
+    requiereFactura: row.requiere_factura === true,
+    facturaEstado:
+      row.factura_estado === "pendiente" || row.factura_estado === "timbrada" || row.factura_estado === "error"
+        ? row.factura_estado
+        : null,
+    facturaUuid: row.factura_uuid != null ? String(row.factura_uuid) : null,
+    registradaOffline: row.registrada_offline === true,
     clienteId,
     items: [],
   };
@@ -100,6 +107,11 @@ export async function fetchTodasLasVentas(rango: Rango): Promise<Venta[]> {
 export type RegistrarVentaOptions = {
   clienteId?: number;
   metodoPago?: MetodoPago;
+  /** UUID generado en la caja: reintentos con el mismo id no duplican la venta. */
+  idLocal?: string;
+  /** Hora real de la venta si se hizo sin conexión. */
+  fecha?: string;
+  requiereFactura?: boolean;
 };
 
 export interface VentaRegistrada {
@@ -115,7 +127,7 @@ export interface VentaRegistrada {
  * Solo se envían id y cantidad; el total lo calcula el servidor.
  */
 export async function registrarVenta(
-  items: CartItem[],
+  items: Pick<CartItem, "id" | "cantidad">[],
   options?: RegistrarVentaOptions
 ): Promise<VentaRegistrada> {
   const { data, error } = await supabase.rpc("registrar_venta", {
@@ -125,6 +137,9 @@ export async function registrarVenta(
     })),
     p_metodo_pago: options?.metodoPago ?? "efectivo",
     p_cliente_id: options?.clienteId ?? null,
+    p_id_local: options?.idLocal ?? null,
+    p_fecha: options?.fecha ?? null,
+    p_requiere_factura: options?.requiereFactura ?? false,
   });
 
   if (error) throw error;
@@ -235,4 +250,17 @@ export async function devolverArticulos(
   });
   if (error) throw error;
   return Number((data as { monto_devuelto?: number })?.monto_devuelto ?? 0);
+}
+
+export async function marcarFactura(
+  ventaId: number,
+  estado: "pendiente" | "timbrada" | "error",
+  uuid?: string
+): Promise<void> {
+  const { error } = await supabase.rpc("marcar_factura", {
+    p_venta_id: ventaId,
+    p_estado: estado,
+    p_uuid: uuid?.trim() || null,
+  });
+  if (error) throw error;
 }

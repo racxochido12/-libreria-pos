@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../services/supabaseClient";
 import { AuthContext, type Perfil } from "./AuthContext";
+import { guardar, leer } from "../offline/almacen";
+import { esErrorDeRed } from "../offline/red";
+
+const CACHE_PERFIL = "pos.cache-perfil.v1";
 
 async function cargarPerfil(session: Session): Promise<Perfil> {
   const { data, error } = await supabase
@@ -39,10 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         const p = await cargarPerfil(s);
+        guardar(CACHE_PERFIL, p);
         if (activo) setPerfil(p);
       } catch (e) {
-        console.error("No se pudo cargar el perfil", e);
-        if (activo) setPerfil(null);
+        // Sin conexión: se usa el último perfil conocido de este mismo usuario.
+        const cache = leer<Perfil | null>(CACHE_PERFIL, null);
+        if (esErrorDeRed(e) && cache?.id === s.user.id) {
+          if (activo) setPerfil(cache);
+        } else {
+          console.error("No se pudo cargar el perfil", e);
+          if (activo) setPerfil(null);
+        }
       } finally {
         if (activo) setCargando(false);
       }

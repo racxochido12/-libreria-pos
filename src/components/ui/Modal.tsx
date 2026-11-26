@@ -27,7 +27,7 @@ export function Modal({ abierto, titulo, onCerrar, children, pie, ancho = "sm" }
       onClick={(e) => {
         if (e.target === ref.current) onCerrar();
       }}
-      className={`w-[calc(100%-2rem)] rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40 ${
+      className={`m-auto w-[calc(100%-2rem)] rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40 ${
         ancho === "lg" ? "max-w-2xl" : "max-w-md"
       }`}
     >
