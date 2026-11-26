@@ -23,10 +23,10 @@ export async function fetchProductos(): Promise<Producto[]> {
 
   if (error) {
     console.error("Error al obtener productos:", error);
-    return [];
+    throw error;
   }
 
-  return (data ?? []);
+  return data ?? [];
 }
 
 /* ===============================
