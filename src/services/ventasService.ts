@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient";
 import type { CartItem } from "../types/carrito";
 import type { MetodoPago, Venta } from "../types/venta";
+import { rangoAInstantes, type Rango } from "../utils/fechas";
 
 const METODOS: MetodoPago[] = [
   "efectivo",
@@ -48,20 +49,50 @@ export function mapVentaFromDb(row: Record<string, unknown>): Venta {
   };
 }
 
-export async function fetchVentas(): Promise<Venta[]> {
-  const { data, error } = await supabase
+export interface PaginaVentas {
+  ventas: Venta[];
+  /** Total de ventas que cumplen el filtro (no solo las de esta página). */
+  total: number;
+}
+
+/** Historial paginado (Supabase entrega como máximo 1,000 filas por consulta). */
+export async function fetchVentas(
+  opciones: { pagina?: number; porPagina?: number; rango?: Rango } = {}
+): Promise<PaginaVentas> {
+  const pagina = opciones.pagina ?? 0;
+  const porPagina = opciones.porPagina ?? 25;
+  let query = supabase
     .from("ventas")
-    .select("*")
-    .order("fecha", { ascending: false });
+    .select("*", { count: "exact" })
+    .order("fecha", { ascending: false })
+    .range(pagina * porPagina, pagina * porPagina + porPagina - 1);
+
+  if (opciones.rango) {
+    const { desde, hasta } = rangoAInstantes(opciones.rango);
+    query = query.gte("fecha", desde).lt("fecha", hasta);
+  }
+
+  const { data, error, count } = await query;
 
   if (error) {
     console.error("Error obteniendo ventas:", error);
     throw error;
   }
 
-  return (data ?? []).map((row) =>
-    mapVentaFromDb(row as Record<string, unknown>)
-  );
+  return {
+    ventas: (data ?? []).map((row) => mapVentaFromDb(row as Record<string, unknown>)),
+    total: count ?? 0,
+  };
+}
+
+/** Descarga todas las ventas de un rango en bloques de 1,000 (para exportar). */
+export async function fetchTodasLasVentas(rango: Rango): Promise<Venta[]> {
+  const todas: Venta[] = [];
+  for (let pagina = 0; ; pagina++) {
+    const { ventas, total } = await fetchVentas({ pagina, porPagina: 1000, rango });
+    todas.push(...ventas);
+    if (todas.length >= total || ventas.length === 0) return todas;
+  }
 }
 
 export type RegistrarVentaOptions = {
