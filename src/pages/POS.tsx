@@ -14,6 +14,7 @@ import { CustomerSelect } from "../pos/CustomerSelect";
 import { registrarVenta } from "../services/ventasService";
 import { generarTicket } from "../utils/generarTicket";
 import { useToast } from "../components/ui/useToast";
+import { mensajeError } from "../services/errores";
 import type { Cliente } from "../types/cliente";
 import type { CartItem } from "../types/carrito";
 
@@ -113,11 +114,14 @@ export const POS: FC = () => {
       await refetch();
     } catch (error) {
       console.error("Error registrando venta", error);
-      const msg = (error as { message?: string })?.message ?? "";
+      const msg = mensajeError(
+        error,
+        "No se pudo completar la venta. Verifique conexión y datos."
+      );
       show(
         msg.startsWith("Stock insuficiente")
           ? `${msg}. Se actualizaron las existencias; ajuste el carrito.`
-          : "No se pudo completar la venta. Verifique conexión y datos.",
+          : msg,
         "error"
       );
       // El stock pudo cambiar en otra caja: se recarga para mostrar el real.

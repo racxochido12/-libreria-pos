@@ -29,10 +29,14 @@ create trigger al_crear_usuario
   after insert on auth.users
   for each row execute function crear_perfil_nuevo_usuario();
 
--- Usuarios que ya existían antes de esta migración.
+-- Usuarios que ya existían antes de esta migración: todos cajeros...
 insert into perfiles (id, email)
 select u.id, u.email from auth.users u
 on conflict (id) do nothing;
+-- ...salvo el más antiguo, que queda como admin si todavía no hay ninguno.
+update perfiles set rol = 'admin'
+ where id = (select id from perfiles order by created_at, id limit 1)
+   and not exists (select 1 from perfiles where rol = 'admin');
 
 create or replace function es_admin()
 returns boolean language sql stable security definer set search_path = public as $$

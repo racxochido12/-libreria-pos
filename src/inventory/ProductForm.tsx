@@ -5,6 +5,7 @@ import { createProducto } from "../services/productosService";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useToast } from "../components/ui/useToast";
+import { mensajeError } from "../services/errores";
 
 export type ProductFormValues = Omit<Producto, "id">;
 
@@ -61,7 +62,7 @@ export const ProductForm: FC<ProductFormProps> = ({
       form.reset();
     } catch (e) {
       console.error("Error al crear producto:", e);
-      show("No se pudo guardar el producto. Revise los datos.", "error");
+      show(mensajeError(e, "No se pudo guardar el producto. Revise los datos."), "error");
     } finally {
       setSaving(false);
     }

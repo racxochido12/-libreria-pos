@@ -27,4 +27,22 @@ for i in 1 2 3 4 5; do grep -q '"folio"' /tmp/venta_$i.log && OK=$((OK+1)); rm -
 STOCK=$(psql "$TEST_URL" -tAq -c "select stock from productos where id = $PID")
 [ "$OK" = "1" ] && [ "$STOCK" = "0" ] || { echo "FALLA: ventas exitosas=$OK stock=$STOCK"; exit 1; }
 
+# Base "vieja" con datos sucios, como la creada con el documento de diseño.
+echo "prueba     migrar una base existente con datos sucios"
+psql "$URL" -q -v ON_ERROR_STOP=1 -c "drop database $DB" -c "create database $DB" > /dev/null
+run supabase/tests/00_supabase_stub.sql
+run supabase/tests/legacy_base_sucia.sql
+for f in supabase/migrations/*.sql; do
+  PGOPTIONS="--client-min-messages=notice" psql "$TEST_URL" -q -v ON_ERROR_STOP=1 -f "$f" > /tmp/migracion.log 2>&1 \
+    || { cat /tmp/migracion.log; exit 1; }
+  grep -o "NOTICE:  Hay.*" /tmp/migracion.log | sed 's/^NOTICE:  /           aviso esperado: /' || true
+done
+psql "$TEST_URL" -tAq -v ON_ERROR_STOP=1 -c "
+do \$\$ begin
+  if (select min(stock) from productos) < 0 then raise exception 'quedó stock negativo'; end if;
+  if (select fecha from ventas where id = 1) <> '2026-03-20 18:00:00+00' then raise exception 'fecha mal convertida'; end if;
+  if (select metodo_pago from ventas where id = 1) <> 'otro' then raise exception 'metodo_pago no normalizado'; end if;
+  if (select rol from perfiles where email = 'duena@test.mx') <> 'admin' then raise exception 'el usuario existente debe ser admin'; end if;
+end \$\$;" > /dev/null
+
 echo "OK: migraciones y pruebas SQL"

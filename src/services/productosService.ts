@@ -3,6 +3,15 @@ import type { Producto } from "../types/producto";
 
 const TABLE_NAME = "productos";
 
+/** ISBN y código vacíos se guardan como null: la base exige que sean únicos. */
+function limpiarCodigos<T extends Partial<Producto>>(p: T): T {
+  const out = { ...p };
+  if (out.isbn !== undefined) out.isbn = (out.isbn?.trim() || null) as T["isbn"];
+  if (out.codigo_barras !== undefined)
+    out.codigo_barras = (out.codigo_barras?.trim() || null) as T["codigo_barras"];
+  return out;
+}
+
 /* ===============================
    OBTENER TODOS LOS PRODUCTOS
 =================================*/
@@ -29,7 +38,7 @@ export async function createProducto(
 
   const { data, error } = await supabase
     .from(TABLE_NAME)
-    .insert([producto])
+    .insert([limpiarCodigos(producto)])
     .select()
     .single();
 
@@ -51,7 +60,7 @@ export async function updateProducto(
 
   const { data, error } = await supabase
     .from(TABLE_NAME)
-    .update(producto)
+    .update(limpiarCodigos(producto))
     .eq("id", id)
     .select()
     .single();

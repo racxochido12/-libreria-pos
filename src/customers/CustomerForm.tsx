@@ -5,6 +5,7 @@ import { createCliente } from "../services/clientesService";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useToast } from "../components/ui/useToast";
+import { mensajeError } from "../services/errores";
 
 export type CustomerFormValues = Omit<Cliente, "id" | "created_at">;
 
@@ -65,7 +66,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
       form.reset();
     } catch (error) {
       console.error("Error al crear cliente:", error);
-      show("No se pudo guardar el cliente.", "error");
+      show(mensajeError(error, "No se pudo guardar el cliente."), "error");
     } finally {
       setSaving(false);
     }
