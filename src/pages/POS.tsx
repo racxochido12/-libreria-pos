@@ -15,7 +15,6 @@ import {
   registrarVenta,
   type VentaRegistrada,
 } from "../services/ventasService";
-import { generarTicket } from "../utils/generarTicket";
 import { useToast } from "../components/ui/useToast";
 import { mensajeError } from "../services/errores";
 import type { Cliente } from "../types/cliente";
@@ -135,6 +134,8 @@ export const POS: FC = () => {
     setCheckoutLoading(false);
 
     try {
+      // jsPDF (~350 KB) se descarga solo al primer cobro.
+      const { generarTicket } = await import("../utils/generarTicket");
       generarTicket({
         folio: venta.folio,
         fecha: venta.fecha,
