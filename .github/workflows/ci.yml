@@ -37,6 +37,8 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: supabase/instalar_todo.sql está al día
+        run: bash scripts/combinar-migraciones.sh && git diff --exit-code supabase/instalar_todo.sql
       - run: bash scripts/test-db.sh
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres

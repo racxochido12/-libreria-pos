@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "bash scripts/test-db.sh",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "db:combinar": "bash scripts/combinar-migraciones.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.1",

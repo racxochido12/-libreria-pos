@@ -45,4 +45,10 @@ do \$\$ begin
   if (select rol from perfiles where email = 'duena@test.mx') <> 'admin' then raise exception 'el usuario existente debe ser admin'; end if;
 end \$\$;" > /dev/null
 
+# El archivo único para el SQL Editor, en una sola transacción y dos veces.
+echo "prueba     supabase/instalar_todo.sql en una sola ejecución"
+psql "$URL" -q -v ON_ERROR_STOP=1 -c "drop database $DB" -c "create database $DB" > /dev/null
+run supabase/tests/00_supabase_stub.sql
+for vez in 1 2; do PGOPTIONS="--client-min-messages=warning" psql "$TEST_URL" -q -1 -v ON_ERROR_STOP=1 -f supabase/instalar_todo.sql > /dev/null; done
+
 echo "OK: migraciones y pruebas SQL"
