@@ -45,7 +45,12 @@ export const Dashboard: FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi etiqueta="Vendido hoy" valor={formatCurrency(hoy.data?.total ?? 0)} tono="bueno" />
+          <Kpi
+            etiqueta="Vendido hoy"
+            valor={formatCurrency(hoy.data?.total_neto ?? 0)}
+            tono="bueno"
+            nota={(hoy.data?.devoluciones ?? 0) > 0 ? `Incluye −${formatCurrency(hoy.data?.devoluciones ?? 0)} de devoluciones` : undefined}
+          />
           <Kpi
             etiqueta="Ventas hoy"
             valor={hoy.data?.num_ventas ?? 0}

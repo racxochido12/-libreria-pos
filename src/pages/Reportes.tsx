@@ -85,8 +85,17 @@ export const Reportes: FC = () => {
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi etiqueta="Total vendido" valor={formatCurrency(r?.total ?? 0)} tono="bueno" />
-        <Kpi etiqueta="Ventas" valor={r?.num_ventas ?? 0} />
+        <Kpi
+          etiqueta="Total neto"
+          valor={formatCurrency(r?.total_neto ?? 0)}
+          tono="bueno"
+          nota={(r?.devoluciones ?? 0) > 0 ? `Vendido ${formatCurrency(r?.total ?? 0)} − devoluciones ${formatCurrency(r?.devoluciones ?? 0)}` : undefined}
+        />
+        <Kpi
+          etiqueta="Ventas"
+          valor={r?.num_ventas ?? 0}
+          nota={(r?.canceladas ?? 0) > 0 ? `${r?.canceladas} canceladas (no cuentan)` : undefined}
+        />
         <Kpi etiqueta="Ticket promedio" valor={formatCurrency(r?.ticket_promedio ?? 0)} />
         <Kpi etiqueta="Libros vendidos" valor={r?.piezas ?? 0} nota="piezas" />
       </div>
@@ -205,6 +214,12 @@ export const Reportes: FC = () => {
               <div className="flex justify-between"><span className="text-slate-600">Ventas</span><b className="tabular-nums">{corte.data.num_ventas}</b></div>
               <div className="flex justify-between"><span className="text-slate-600">Folios</span><span className="tabular-nums">{corte.data.primer_folio ? `${corte.data.primer_folio} – ${corte.data.ultimo_folio}` : "—"}</span></div>
               <div className="flex justify-between"><span className="text-slate-600">Total</span><b className="tabular-nums">{formatCurrency(corte.data.total)}</b></div>
+              {corte.data.devoluciones > 0 ? (
+                <div className="flex justify-between text-amber-700"><span>Devoluciones</span><span className="tabular-nums">−{formatCurrency(corte.data.devoluciones)}</span></div>
+              ) : null}
+              {corte.data.canceladas > 0 ? (
+                <div className="flex justify-between text-slate-500"><span>Canceladas</span><span className="tabular-nums">{corte.data.canceladas}</span></div>
+              ) : null}
               <div className="mt-2 border-t border-slate-100 pt-2">
                 {corte.data.por_metodo.map((m) => (
                   <div key={m.metodo} className="flex justify-between text-slate-700">

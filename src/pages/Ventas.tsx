@@ -8,6 +8,7 @@ import { RangoSelector } from "../reports/RangoSelector";
 import { aCSV, descargarCSV } from "../utils/csv";
 import { mensajeError } from "../services/errores";
 import { useToast } from "../components/ui/useToast";
+import { VentaDetalle } from "../sales/VentaDetalle";
 
 const POR_PAGINA = 25;
 
@@ -16,6 +17,7 @@ export const Ventas: FC = () => {
   const [rango, setRango] = useState<Rango>(rangoPreset("30d"));
   const [pagina, setPagina] = useState(0);
   const [exportando, setExportando] = useState(false);
+  const [abierta, setAbierta] = useState<number | null>(null);
 
   const { data, loading, error, refetch } = useConsulta<PaginaVentas>(
     () => fetchVentas({ pagina, porPagina: POR_PAGINA, rango }),
@@ -31,8 +33,8 @@ export const Ventas: FC = () => {
       descargarCSV(
         `ventas-${rango.desde}-a-${rango.hasta}.csv`,
         aCSV(
-          ["Folio", "Fecha", "Total", "Método de pago", "Cliente ID"],
-          todas.map((v) => [v.folio, formatFecha(v.fecha), v.total.toFixed(2), METODO_PAGO_LABELS[v.metodoPago], v.clienteId ?? ""])
+          ["Folio", "Fecha", "Total", "Método de pago", "Estado", "Cliente ID"],
+          todas.map((v) => [v.folio, formatFecha(v.fecha), v.total.toFixed(2), METODO_PAGO_LABELS[v.metodoPago], v.estado, v.clienteId ?? ""])
         )
       );
     } catch (e) {
@@ -96,18 +98,43 @@ export const Ventas: FC = () => {
                   <th className="px-4 py-3">Fecha</th>
                   <th className="px-4 py-3 text-right">Total</th>
                   <th className="px-4 py-3">Método de pago</th>
+                  <th className="px-4 py-3">Estado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.ventas.map((venta, idx) => (
-                  <tr key={venta.id} className={`hover:bg-slate-50/90 ${idx % 2 === 1 ? "bg-slate-50/40" : ""}`}>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-900">{venta.folio}</td>
+                  <tr
+                    key={venta.id}
+                    className={`cursor-pointer hover:bg-slate-50/90 ${idx % 2 === 1 ? "bg-slate-50/40" : ""} ${
+                      venta.estado === "cancelada" ? "text-slate-400 line-through decoration-slate-300" : ""
+                    }`}
+                    onClick={() => setAbierta(venta.id)}
+                  >
+                    <td className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-900">
+                      <button
+                        type="button"
+                        className="underline decoration-slate-300 underline-offset-2"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setAbierta(venta.id);
+                        }}
+                      >
+                        {venta.folio}
+                      </button>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">{formatFecha(venta.fecha)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900">
                       {formatCurrency(venta.total)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">
                       {METODO_PAGO_LABELS[venta.metodoPago] ?? venta.metodoPago}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-xs">
+                      {venta.estado === "cancelada" ? (
+                        <span className="rounded bg-red-50 px-1.5 py-0.5 font-medium text-red-700 no-underline">Cancelada</span>
+                      ) : (
+                        <span className="text-emerald-700">Completada</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -141,6 +168,8 @@ export const Ventas: FC = () => {
           </footer>
         ) : null}
       </section>
+
+      <VentaDetalle ventaId={abierta} onCerrar={() => setAbierta(null)} onCambio={() => void refetch()} />
     </div>
   );
 };

@@ -5,7 +5,7 @@ import { formatCurrency } from "./format";
 
 /** PDF del corte de caja en formato de ticket de 80 mm. */
 export function generarCorte(corte: CorteCaja, efectivoContado: number | null): void {
-  const renglones = 22 + corte.por_metodo.length + corte.por_cajero.length;
+  const renglones = 24 + corte.por_metodo.length + corte.por_cajero.length;
   const doc = new jsPDF({ unit: "mm", format: [80, Math.max(110, renglones * 5)] });
   const izq = 5;
   const der = 75;
@@ -31,6 +31,8 @@ export function generarCorte(corte: CorteCaja, efectivoContado: number | null): 
   fila("Ventas", String(corte.num_ventas));
   if (corte.primer_folio) fila("Folios", `${corte.primer_folio} a ${corte.ultimo_folio}`);
   fila("Total vendido", formatCurrency(corte.total));
+  if (corte.devoluciones > 0) fila("Devoluciones", `-${formatCurrency(corte.devoluciones)}`);
+  if (corte.canceladas > 0) fila("Ventas canceladas", String(corte.canceladas));
   linea();
   doc.text("Por método de pago", izq, y);
   y += 5;

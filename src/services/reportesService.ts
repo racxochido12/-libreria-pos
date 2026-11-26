@@ -11,6 +11,9 @@ export interface TotalPorMetodo {
 export interface ResumenVentas {
   num_ventas: number;
   total: number;
+  devoluciones: number;
+  total_neto: number;
+  canceladas: number;
   ticket_promedio: number;
   piezas: number;
   por_metodo: TotalPorMetodo[];
@@ -47,7 +50,9 @@ export interface ResumenInventario {
 export interface CorteCaja {
   dia: string;
   num_ventas: number;
+  canceladas: number;
   total: number;
+  devoluciones: number;
   efectivo_esperado: number;
   primer_folio: string | null;
   ultimo_folio: string | null;
@@ -70,6 +75,9 @@ export async function fetchResumen(rango: Rango): Promise<ResumenVentas> {
   return {
     num_ventas: num(r.num_ventas),
     total: num(r.total),
+    devoluciones: num(r.devoluciones),
+    total_neto: num(r.total_neto ?? r.total),
+    canceladas: num(r.canceladas),
     ticket_promedio: num(r.ticket_promedio),
     piezas: num(r.piezas),
     por_metodo: (r.por_metodo ?? []).map((m) => ({ ...m, ventas: num(m.ventas), total: num(m.total) })),
@@ -119,7 +127,9 @@ export async function fetchCorteCaja(dia: string): Promise<CorteCaja> {
   return {
     ...r,
     num_ventas: num(r.num_ventas),
+    canceladas: num(r.canceladas),
     total: num(r.total),
+    devoluciones: num(r.devoluciones),
     efectivo_esperado: num(r.efectivo_esperado),
     por_metodo: (r.por_metodo ?? []).map((m) => ({ ...m, ventas: num(m.ventas), total: num(m.total) })),
     por_cajero: (r.por_cajero ?? []).map((c) => ({ ...c, ventas: num(c.ventas), total: num(c.total) })),

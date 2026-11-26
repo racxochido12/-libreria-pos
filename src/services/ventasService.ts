@@ -44,6 +44,8 @@ export function mapVentaFromDb(row: Record<string, unknown>): Venta {
     total,
     fecha,
     metodoPago: mapMetodoPago(row.metodo_pago),
+    estado: row.estado === "cancelada" ? "cancelada" : "completada",
+    motivoCancelacion: row.motivo_cancelacion != null ? String(row.motivo_cancelacion) : null,
     clienteId,
     items: [],
   };
@@ -134,4 +136,103 @@ export async function registrarVenta(
     total: Number(r.total),
     fecha: String(r.fecha),
   };
+}
+
+/* ===============================
+   DETALLE, CANCELACIÓN Y DEVOLUCIÓN
+=================================*/
+export interface LineaDetalle {
+  productoId: number;
+  titulo: string;
+  autor: string | null;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+  devueltas: number;
+}
+
+export interface Devolucion {
+  id: number;
+  productoId: number;
+  cantidad: number;
+  monto: number;
+  motivo: string | null;
+  fecha: string;
+}
+
+export interface DetalleVenta {
+  venta: Venta;
+  cliente: string | null;
+  lineas: LineaDetalle[];
+  devoluciones: Devolucion[];
+}
+
+export async function fetchDetalleVenta(ventaId: number): Promise<DetalleVenta> {
+  const [ventaRes, detalleRes, devRes] = await Promise.all([
+    supabase.from("ventas").select("*, clientes(nombre, apellido)").eq("id", ventaId).single(),
+    supabase
+      .from("detalle_ventas")
+      .select("producto_id, cantidad, precio_unitario, subtotal, productos(titulo, autor)")
+      .eq("venta_id", ventaId)
+      .order("id"),
+    supabase.from("devoluciones").select("*").eq("venta_id", ventaId).order("fecha"),
+  ]);
+  if (ventaRes.error) throw ventaRes.error;
+  if (detalleRes.error) throw detalleRes.error;
+  if (devRes.error) throw devRes.error;
+
+  const devoluciones: Devolucion[] = (devRes.data ?? []).map((d) => ({
+    id: Number(d.id),
+    productoId: Number(d.producto_id),
+    cantidad: Number(d.cantidad),
+    monto: Number(d.monto),
+    motivo: d.motivo ?? null,
+    fecha: String(d.fecha),
+  }));
+  const devueltasPor = (id: number) =>
+    devoluciones.filter((d) => d.productoId === id).reduce((a, d) => a + d.cantidad, 0);
+
+  const row = ventaRes.data as Record<string, unknown>;
+  const c = row.clientes as { nombre?: string; apellido?: string | null } | null;
+
+  return {
+    venta: mapVentaFromDb(row),
+    cliente: c ? [c.nombre, c.apellido].filter(Boolean).join(" ") : null,
+    lineas: (detalleRes.data ?? []).map((d) => {
+      const prod = (d as { productos?: { titulo?: string; autor?: string | null } | null }).productos;
+      return {
+        productoId: Number(d.producto_id),
+        titulo: prod?.titulo ?? `Producto ${d.producto_id}`,
+        autor: prod?.autor ?? null,
+        cantidad: Number(d.cantidad),
+        precioUnitario: Number(d.precio_unitario),
+        subtotal: Number(d.subtotal),
+        devueltas: devueltasPor(Number(d.producto_id)),
+      };
+    }),
+    devoluciones,
+  };
+}
+
+export async function cancelarVenta(ventaId: number, motivo: string): Promise<number> {
+  const { data, error } = await supabase.rpc("cancelar_venta", {
+    p_venta_id: ventaId,
+    p_motivo: motivo,
+  });
+  if (error) throw error;
+  return Number((data as { piezas_regresadas?: number })?.piezas_regresadas ?? 0);
+}
+
+export async function devolverArticulos(
+  ventaId: number,
+  items: { productoId: number; cantidad: number }[],
+  motivo: string
+): Promise<number> {
+  const { data, error } = await supabase.rpc("devolver_articulos", {
+    p_venta_id: ventaId,
+    p_items: items.map((i) => ({ producto_id: i.productoId, cantidad: i.cantidad })),
+    p_motivo: motivo,
+  });
+  if (error) throw error;
+  return Number((data as { monto_devuelto?: number })?.monto_devuelto ?? 0);
 }
