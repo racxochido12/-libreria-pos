@@ -1,8 +1,6 @@
 import type { FC } from "react";
-import type { Producto } from "../types/producto";
+import type { CartItem } from "../types/carrito";
 import { formatCurrency } from "../utils/format";
-
-type CartItem = Producto & { cantidad: number };
 
 interface CartProps {
   items: CartItem[];

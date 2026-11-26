@@ -1,8 +1,6 @@
 import { supabase } from "./supabaseClient";
-import type { Producto } from "../types/producto";
+import type { CartItem } from "../types/carrito";
 import type { MetodoPago, Venta } from "../types/venta";
-
-type CartItem = Producto & { cantidad: number };
 
 const METODOS: MetodoPago[] = [
   "efectivo",
@@ -71,52 +69,38 @@ export type RegistrarVentaOptions = {
   metodoPago?: MetodoPago;
 };
 
+export interface VentaRegistrada {
+  ventaId: number;
+  folio: string;
+  total: number;
+  fecha: string;
+}
+
+/**
+ * Registra la venta con la función SQL `registrar_venta`: una sola transacción
+ * que valida stock, toma los precios de la base y descuenta existencias.
+ * Solo se envían id y cantidad; el total lo calcula el servidor.
+ */
 export async function registrarVenta(
   items: CartItem[],
-  total: number,
   options?: RegistrarVentaOptions
-): Promise<void> {
-  const payload: Record<string, unknown> = {
-    total,
-    metodo_pago: options?.metodoPago ?? "efectivo",
+): Promise<VentaRegistrada> {
+  const { data, error } = await supabase.rpc("registrar_venta", {
+    p_items: items.map((item) => ({
+      producto_id: item.id,
+      cantidad: item.cantidad,
+    })),
+    p_metodo_pago: options?.metodoPago ?? "efectivo",
+    p_cliente_id: options?.clienteId ?? null,
+  });
+
+  if (error) throw error;
+
+  const r = data as Record<string, unknown>;
+  return {
+    ventaId: Number(r.venta_id),
+    folio: String(r.folio),
+    total: Number(r.total),
+    fecha: String(r.fecha),
   };
-  // Solo envía cliente si la tabla `ventas` tiene columna `cliente_id` (nullable).
-  if (options?.clienteId != null) {
-    payload.cliente_id = options.clienteId;
-  }
-
-  const { data: venta, error: ventaError } = await supabase
-    .from("ventas")
-    .insert([payload])
-    .select()
-    .single();
-
-  if (ventaError) throw ventaError;
-
-  const ventaId = venta.id as number;
-
-  const detalles = items.map((item) => ({
-    venta_id: ventaId,
-    producto_id: item.id,
-    cantidad: item.cantidad,
-    precio_unitario: item.precio_venta,
-    subtotal: item.precio_venta * item.cantidad,
-  }));
-
-  const { error: detalleError } = await supabase
-    .from("detalle_ventas")
-    .insert(detalles);
-
-  if (detalleError) throw detalleError;
-
-  for (const item of items) {
-    const nuevoStock = item.stock - item.cantidad;
-
-    const { error: stockError } = await supabase
-      .from("productos")
-      .update({ stock: nuevoStock })
-      .eq("id", item.id);
-
-    if (stockError) throw stockError;
-  }
 }

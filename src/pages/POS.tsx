@@ -15,8 +15,8 @@ import { registrarVenta } from "../services/ventasService";
 import { generarTicket } from "../utils/generarTicket";
 import { useToast } from "../components/ui/useToast";
 import type { Cliente } from "../types/cliente";
+import type { CartItem } from "../types/carrito";
 
-type CartItem = Producto & { cantidad: number };
 
 export const POS: FC = () => {
   const { productos, loading: productosLoading, refetch } = useProductos();
@@ -99,12 +99,12 @@ export const POS: FC = () => {
 
     setCheckoutLoading(true);
     try {
-      await registrarVenta(cartItems, total, {
+      const venta = await registrarVenta(cartItems, {
         clienteId: clienteSeleccionado?.id,
         metodoPago,
       });
 
-      generarTicket(cartItems, total);
+      generarTicket(cartItems, venta.total);
 
       show("Venta registrada correctamente.", "success");
       setCartItems([]);
@@ -113,10 +113,15 @@ export const POS: FC = () => {
       await refetch();
     } catch (error) {
       console.error("Error registrando venta", error);
+      const msg = (error as { message?: string })?.message ?? "";
       show(
-        "No se pudo completar la venta. Verifique conexión y datos.",
+        msg.startsWith("Stock insuficiente")
+          ? `${msg}. Se actualizaron las existencias; ajuste el carrito.`
+          : "No se pudo completar la venta. Verifique conexión y datos.",
         "error"
       );
+      // El stock pudo cambiar en otra caja: se recarga para mostrar el real.
+      void refetch();
     } finally {
       setCheckoutLoading(false);
     }

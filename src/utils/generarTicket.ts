@@ -1,7 +1,5 @@
 import { jsPDF } from "jspdf";
-import type { Producto } from "../types/producto";
-
-type CartItem = Producto & { cantidad: number };
+import type { CartItem } from "../types/carrito";
 
 export function generarTicket(items: CartItem[], total: number) {
 
