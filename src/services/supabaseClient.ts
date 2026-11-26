@@ -1,6 +1,19 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = "https://zwfaauewkokasckxlsdo.supabase.co"
-const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3ZmFhdWV3a29rYXNja3hsc2RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyNzExMTEsImV4cCI6MjA4ODg0NzExMX0.2EGeJEJ15gEH7uemKqr3AAclB-E1NB82sE6STwJvUYM"
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseKey)
+export const supabaseConfigurado = Boolean(supabaseUrl && supabaseKey);
+
+if (!supabaseConfigurado) {
+  console.error(
+    "Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY. Copie .env.example como .env y complete los valores."
+  );
+}
+
+// Con valores de relleno el cliente se crea igual y la pantalla de acceso
+// muestra el aviso de configuración en lugar de quedar en blanco.
+export const supabase = createClient(
+  supabaseUrl || "http://localhost:54321",
+  supabaseKey || "sin-configurar"
+);

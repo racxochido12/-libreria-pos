@@ -7,9 +7,22 @@ import { Inventario } from "./pages/Inventario";
 import { Clientes } from "./pages/Clientes";
 import { Ventas } from "./pages/Ventas";
 import { Reportes } from "./pages/Reportes";
+import { Login } from "./pages/Login";
+import { useAuth } from "./auth/useAuth";
 
 function App() {
+  const { session, cargando } = useAuth();
   const [route, setRoute] = useState<SidebarRoute>("dashboard");
+
+  if (cargando) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+        Cargando…
+      </div>
+    );
+  }
+
+  if (!session) return <Login />;
 
   const renderPage = () => {
     switch (route) {

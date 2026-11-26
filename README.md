@@ -55,13 +55,16 @@ npm run dev
 
 ##  Configuración de Supabase
 
-1. Crear cuenta en Supabase
-2. Crear proyecto
-3. Configurar variables en:
+1. Crear un proyecto en Supabase.
+2. Ejecutar en **SQL Editor**, en orden, los archivos de `supabase/migrations/`.
+3. Copiar `.env.example` como `.env` y poner la URL y la llave *anon* del proyecto
+   (Project Settings → API). El archivo `.env` no se sube a GitHub.
+4. Crear los usuarios en **Authentication → Users**. El primero queda como
+   administrador; los siguientes, como cajeros. El rol se cambia en la tabla `perfiles`.
 
-```bash
-src/services/supabaseClient.ts
-```
+> **Importante:** las versiones anteriores del repositorio tenían la llave escrita en
+> `src/services/supabaseClient.ts`, y sigue en el historial de Git. Después de activar
+> RLS, genere llaves nuevas en Supabase (Project Settings → API) y use solo las nuevas.
 
 ---
 
