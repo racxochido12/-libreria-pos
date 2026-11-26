@@ -20,6 +20,8 @@ import { useToast } from "../components/ui/useToast";
 import { mensajeError } from "../services/errores";
 import type { Cliente } from "../types/cliente";
 import type { CartItem } from "../types/carrito";
+import { coincideBusqueda } from "../utils/busqueda";
+import { totalCarrito } from "../utils/money";
 
 
 export const POS: FC = () => {
@@ -34,61 +36,59 @@ export const POS: FC = () => {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [customerSelectKey, setCustomerSelectKey] = useState(0);
 
-  const productosFiltrados = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    if (!q) return productos;
-    return productos.filter((p) => {
-      const titulo = p.titulo?.toLowerCase() ?? "";
-      const autor = p.autor?.toLowerCase() ?? "";
-      const isbn = p.isbn?.toLowerCase() ?? "";
-      const codigo = p.codigo_barras?.toLowerCase() ?? "";
-      return (
-        titulo.includes(q) ||
-        autor.includes(q) ||
-        isbn.includes(q) ||
-        codigo.includes(q)
-      );
-    });
-  }, [productos, search]);
-
-  const total = cartItems.reduce(
-    (acc, item) => acc + Number(item.precio_venta ?? 0) * item.cantidad,
-    0
+  const productosFiltrados = useMemo(
+    () =>
+      productos.filter((p) =>
+        coincideBusqueda(search, [p.titulo, p.autor, p.isbn, p.codigo_barras])
+      ),
+    [productos, search]
   );
+
+  const total = totalCarrito(cartItems);
 
   const handleScan = (codigo: string) => {
     const producto = productos.find(
       (p) => p.isbn === codigo || p.codigo_barras === codigo
     );
 
-    if (!producto) {
-      show("No se encontró un producto con ese ISBN o código.", "error");
+    if (producto) {
+      handleAddToCart(producto);
       return;
     }
+    // Enter con texto que no es un código: si la búsqueda deja un solo libro, se agrega.
+    if (productosFiltrados.length === 1) {
+      handleAddToCart(productosFiltrados[0]);
+      return;
+    }
+    show("No se encontró un producto con ese ISBN o código.", "error");
+  };
 
-    handleAddToCart(producto);
+  const handleCambiarCantidad = (productoId: number, cantidad: number) => {
+    const item = cartItems.find((i) => i.id === productoId);
+    if (!item) return;
+    if (cantidad > Number(item.stock ?? 0)) {
+      show(`Solo hay ${item.stock} en existencia.`, "error");
+      return;
+    }
+    setCartItems((current) =>
+      current.map((i) => (i.id === productoId ? { ...i, cantidad } : i))
+    );
   };
 
   const handleAddToCart = (producto: Producto) => {
-    setCartItems((current) => {
-      const existing = current.find((item) => item.id === producto.id);
-      const nextQty = existing ? existing.cantidad + 1 : 1;
-      const stock = Number(producto.stock ?? 0);
-      if (nextQty > stock) {
-        show("Stock insuficiente para este producto.", "error");
-        return current;
-      }
-
-      if (existing) {
-        return current.map((item) =>
-          item.id === producto.id
-            ? { ...item, cantidad: item.cantidad + 1 }
-            : item
-        );
-      }
-
-      return [...current, { ...producto, cantidad: 1 }];
-    });
+    // La validación va fuera del setState: los updaters deben ser puros
+    // (en StrictMode React los ejecuta dos veces y el aviso salía doble).
+    const existing = cartItems.find((item) => item.id === producto.id);
+    const nextQty = (existing?.cantidad ?? 0) + 1;
+    if (nextQty > Number(producto.stock ?? 0)) {
+      show("Stock insuficiente para este producto.", "error");
+      return;
+    }
+    setCartItems((current) =>
+      current.some((i) => i.id === producto.id)
+        ? current.map((i) => (i.id === producto.id ? { ...i, cantidad: nextQty } : i))
+        : [...current, { ...producto, cantidad: 1 }]
+    );
   };
 
   const handleRemoveFromCart = (productoId: number) => {
@@ -188,7 +188,11 @@ export const POS: FC = () => {
         </div>
 
         <div className="space-y-4">
-          <Cart items={cartItems} onRemove={handleRemoveFromCart} />
+          <Cart
+            items={cartItems}
+            onRemove={handleRemoveFromCart}
+            onCambiarCantidad={handleCambiarCantidad}
+          />
 
           <CheckoutPanel
             total={total}

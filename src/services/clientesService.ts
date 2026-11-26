@@ -21,21 +21,28 @@ function mapClienteRow(row: Record<string, unknown>): Cliente {
 }
 
 export async function fetchClientes(): Promise<Cliente[]> {
-  const { data, error } = await supabase.from(TABLE_NAME).select("*");
+  const { data, error } = await supabase
+    .from(TABLE_NAME)
+    .select("*")
+    .order("nombre", { ascending: true });
   if (error) throw error;
   return (data ?? []).map((r) => mapClienteRow(r as Record<string, unknown>));
 }
 
-export async function createCliente(
-  cliente: Omit<Cliente, "id" | "created_at">
-): Promise<Cliente> {
-  const payload = {
+export type ClienteInput = Omit<Cliente, "id" | "created_at">;
+
+function payloadCliente(cliente: ClienteInput) {
+  return {
     nombre: cliente.nombre.trim(),
     apellido: cliente.apellido?.trim() || null,
     email: cliente.email?.trim() || null,
     telefono: cliente.telefono?.trim() || null,
     direccion: cliente.direccion?.trim() || null,
   };
+}
+
+export async function createCliente(cliente: ClienteInput): Promise<Cliente> {
+  const payload = payloadCliente(cliente);
 
   const { data, error } = await supabase
     .from(TABLE_NAME)
@@ -45,4 +52,21 @@ export async function createCliente(
 
   if (error) throw error;
   return mapClienteRow(data as Record<string, unknown>);
+}
+
+export async function updateCliente(id: number, cliente: ClienteInput): Promise<Cliente> {
+  const { data, error } = await supabase
+    .from(TABLE_NAME)
+    .update(payloadCliente(cliente))
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw error;
+  return mapClienteRow(data as Record<string, unknown>);
+}
+
+/** Las ventas del cliente se conservan con cliente_id = null. */
+export async function deleteCliente(id: number): Promise<void> {
+  const { error } = await supabase.from(TABLE_NAME).delete().eq("id", id);
+  if (error) throw error;
 }

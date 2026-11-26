@@ -1,7 +1,7 @@
 import type { FC, FormEvent } from "react";
 import { useState } from "react";
 import type { Cliente } from "../types/cliente";
-import { createCliente } from "../services/clientesService";
+import { createCliente, updateCliente } from "../services/clientesService";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useToast } from "../components/ui/useToast";
@@ -10,8 +10,10 @@ import { mensajeError } from "../services/errores";
 export type CustomerFormValues = Omit<Cliente, "id" | "created_at">;
 
 interface CustomerFormProps {
-  initialValues?: Partial<CustomerFormValues>;
+  /** Si se pasa, el formulario edita ese cliente. */
+  cliente?: Cliente | null;
   onSubmit?(): void | Promise<void>;
+  onCancelar?(): void;
 }
 
 function validateEmail(email: string): string | null {
@@ -21,9 +23,11 @@ function validateEmail(email: string): string | null {
 }
 
 export const CustomerForm: FC<CustomerFormProps> = ({
-  initialValues,
+  cliente,
   onSubmit,
+  onCancelar,
 }) => {
+  const initialValues = cliente ?? undefined;
   const { show } = useToast();
   const [saving, setSaving] = useState(false);
 
@@ -60,10 +64,15 @@ export const CustomerForm: FC<CustomerFormProps> = ({
 
     setSaving(true);
     try {
-      await createCliente(values);
-      show("Cliente guardado correctamente.", "success");
+      if (cliente) {
+        await updateCliente(cliente.id, values);
+        show("Cambios guardados.", "success");
+      } else {
+        await createCliente(values);
+        show("Cliente guardado correctamente.", "success");
+        form.reset();
+      }
       await onSubmit?.();
-      form.reset();
     } catch (error) {
       console.error("Error al crear cliente:", error);
       show(mensajeError(error, "No se pudo guardar el cliente."), "error");
@@ -73,7 +82,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
   };
 
   return (
-    <Card title="Nuevo cliente">
+    <Card title={cliente ? `Editar: ${cliente.nombre}` : "Nuevo cliente"}>
       <form onSubmit={handleSubmit} className="space-y-3 text-sm">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 sm:col-span-2">
@@ -81,6 +90,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
               Nombre <span className="text-red-600">*</span>
             </span>
             <input
+              id="cliente-nombre"
               name="nombre"
               defaultValue={initialValues?.nombre}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
@@ -92,6 +102,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
           <label className="block space-y-1 sm:col-span-2">
             <span className="text-xs font-medium text-slate-600">Apellido</span>
             <input
+              id="cliente-apellido"
               name="apellido"
               defaultValue={initialValues?.apellido ?? ""}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-400/30"
@@ -102,6 +113,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
           <label className="block space-y-1">
             <span className="text-xs font-medium text-slate-600">Email</span>
             <input
+              id="cliente-email"
               name="email"
               type="email"
               defaultValue={initialValues?.email ?? ""}
@@ -113,6 +125,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
           <label className="block space-y-1">
             <span className="text-xs font-medium text-slate-600">Teléfono</span>
             <input
+              id="cliente-telefono"
               name="telefono"
               type="tel"
               defaultValue={initialValues?.telefono ?? ""}
@@ -124,6 +137,7 @@ export const CustomerForm: FC<CustomerFormProps> = ({
           <label className="block space-y-1 sm:col-span-2">
             <span className="text-xs font-medium text-slate-600">Dirección</span>
             <textarea
+              id="cliente-direccion"
               name="direccion"
               rows={2}
               defaultValue={initialValues?.direccion ?? ""}
@@ -133,9 +147,16 @@ export const CustomerForm: FC<CustomerFormProps> = ({
           </label>
         </div>
 
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Guardando…" : "Guardar cliente"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? "Guardando…" : cliente ? "Guardar cambios" : "Guardar cliente"}
+          </Button>
+          {cliente ? (
+            <Button variant="secondary" onClick={onCancelar} disabled={saving}>
+              Cancelar
+            </Button>
+          ) : null}
+        </div>
       </form>
     </Card>
   );

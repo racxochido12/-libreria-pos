@@ -13,13 +13,15 @@ function limpiarCodigos<T extends Partial<Producto>>(p: T): T {
 }
 
 /* ===============================
-   OBTENER TODOS LOS PRODUCTOS
+   OBTENER PRODUCTOS
 =================================*/
-export async function fetchProductos(): Promise<Producto[]> {
-  const { data, error } = await supabase
-    .from(TABLE_NAME)
-    .select("*")
-    .order("id", { ascending: true });
+export async function fetchProductos(
+  opciones: { incluirInactivos?: boolean } = {}
+): Promise<Producto[]> {
+  let query = supabase.from(TABLE_NAME).select("*").order("titulo", { ascending: true });
+  if (!opciones.incluirInactivos) query = query.eq("activo", true);
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error al obtener productos:", error);
@@ -88,4 +90,29 @@ export async function deleteProducto(id: number): Promise<void> {
     throw error;
   }
 
+}
+
+/* ===============================
+   DAR DE BAJA / REACTIVAR
+=================================*/
+export async function setProductoActivo(id: number, activo: boolean): Promise<void> {
+  const { error } = await supabase.from(TABLE_NAME).update({ activo }).eq("id", id);
+  if (error) throw error;
+}
+
+/**
+ * Borra el libro si nunca se vendió; si tiene ventas (llave foránea), lo da de
+ * baja para conservar el historial. Indica qué se hizo.
+ */
+export async function borrarODarDeBaja(id: number): Promise<"borrado" | "baja"> {
+  try {
+    await deleteProducto(id);
+    return "borrado";
+  } catch (e) {
+    if ((e as { code?: string }).code === "23503") {
+      await setProductoActivo(id, false);
+      return "baja";
+    }
+    throw e;
+  }
 }
