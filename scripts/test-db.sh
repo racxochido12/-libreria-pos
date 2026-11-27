@@ -45,6 +45,42 @@ do \$\$ begin
   if (select rol from perfiles where email = 'duena@test.mx') <> 'admin' then raise exception 'el usuario existente debe ser admin'; end if;
 end \$\$;" > /dev/null
 
+# Réplica del esquema real del proyecto (usuario_id entero, tablas extra, FKs viejas).
+echo "prueba     migrar la réplica del esquema real del proyecto"
+psql "$URL" -q -v ON_ERROR_STOP=1 -c "drop database $DB" -c "create database $DB" > /dev/null
+run supabase/tests/00_supabase_stub.sql
+run supabase/tests/legacy_esquema_real.sql
+for f in supabase/migrations/*.sql; do run "$f"; done
+for f in supabase/migrations/*.sql; do run "$f"; done
+psql "$TEST_URL" -tAq -v ON_ERROR_STOP=1 -c "
+do \$\$ begin
+  if (select data_type from information_schema.columns where table_name = 'ventas' and column_name = 'usuario_id') <> 'uuid' then
+    raise exception 'ventas.usuario_id debía quedar uuid'; end if;
+  if exists (select 1 from pg_constraint where conname in ('ventas_cliente_id_fkey', 'detalle_ventas_venta_id_fkey', 'detalle_ventas_producto_id_fkey')) then
+    raise exception 'quedaron llaves foráneas viejas'; end if;
+  if (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity) > 0 then
+    raise exception 'hay tablas sin RLS: %', (select string_agg(tablename, ', ') from pg_tables where schemaname = 'public' and not rowsecurity); end if;
+  if (select count(*) from ventas) <> 5 or (select count(*) from detalle_ventas) <> 6 or (select count(*) from productos) <> 4 then
+    raise exception 'cambiaron los conteos de filas'; end if;
+  if (select metodo_pago from ventas where id = 2) <> 'transferencia' then raise exception 'metodo_pago alterado'; end if;
+end \$\$;
+insert into auth.users values ('00000000-0000-0000-0000-0000000000d1', 'duena@test.mx');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
+select registrar_venta('[{\"producto_id\": 1, \"cantidad\": 1}]', 'efectivo');
+select corte_caja(current_date);
+do \$\$ begin
+  if (select count(*) from categorias) <> 5 then raise exception 'el usuario debe leer categorías'; end if;
+  begin perform count(*) from usuarios; raise exception 'usuarios debía estar cerrada';
+  exception when insufficient_privilege then null; end;
+end \$\$;
+reset role;
+set role anon;
+do \$\$ begin
+  begin perform count(*) from categorias; raise exception 'anon no debe leer categorías';
+  exception when insufficient_privilege then null; end;
+end \$\$;" > /dev/null
+
 # El archivo único para el SQL Editor, en una sola transacción y dos veces.
 echo "prueba     supabase/instalar_todo.sql en una sola ejecución"
 psql "$URL" -q -v ON_ERROR_STOP=1 -c "drop database $DB" -c "create database $DB" > /dev/null
