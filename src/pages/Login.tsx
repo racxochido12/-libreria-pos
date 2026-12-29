@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/useAuth";
 import { supabaseConfigurado } from "../services/supabaseClient";
+import { mensajeErrorLogin } from "../services/configSupabase";
 import { Button } from "../components/ui/Button";
 
 const inputClass =
@@ -21,8 +22,9 @@ export function Login() {
         String(data.get("email") ?? "").trim(),
         String(data.get("password") ?? "")
       );
-    } catch {
-      setError("Correo o contraseña incorrectos.");
+    } catch (err) {
+      console.error("Error al iniciar sesión", err);
+      setError(mensajeErrorLogin(err));
     } finally {
       setEnviando(false);
     }
