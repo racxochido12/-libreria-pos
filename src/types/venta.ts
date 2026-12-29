@@ -20,6 +20,8 @@ export const METODO_PAGO_LABELS: Record<MetodoPago, string> = {
   otro: "Otro",
 };
 
+export type EstadoVenta = "completada" | "cancelada";
+
 export interface Venta {
   id: number;
   folio: string;
@@ -27,6 +29,12 @@ export interface Venta {
   total: number;
   fecha: string;
   metodoPago: MetodoPago;
+  estado: EstadoVenta;
+  motivoCancelacion?: string | null;
+  requiereFactura?: boolean;
+  facturaEstado?: "pendiente" | "timbrada" | "error" | null;
+  facturaUuid?: string | null;
+  registradaOffline?: boolean;
   items: VentaItem[];
 }
 
